@@ -13,11 +13,15 @@
  * - SD internalReferenceNumber is ReferenceNumberType (max 14) in V3 and
  *   InternalReferenceNumberType (max 50) in V4.
  * - The base header namespace (`.../sanco/tracesnt/base/v4`) is the same in both versions.
+ * - BodyIdentity: V4 sends the header twice, in body/v4 (per the WSDL) and body/v3 (what the EU
+ *   actually reads, observed on Acceptance 2026-11-23). See utils/body-identity.js.
  */
+
+const { BODY_IDENTITY_NAMESPACE, BODY_IDENTITY_NAMESPACE_V4 } = require('./body-identity');
 
 const BASE_HEADER_NAMESPACE = 'http://ec.europa.eu/sanco/tracesnt/base/v4';
 
-function buildProfile(version, { verifyNamespace, verifySoapAction, sdGetActionsNamespace, maxSdInternalReferenceLength }) {
+function buildProfile(version, { verifyNamespace, verifySoapAction, sdGetActionsNamespace, maxSdInternalReferenceLength, bodyIdentityNamespaces }) {
   const ddsNamespace = `http://ec.europa.eu/tracesnt/certificate/eudr/due-diligence-statement/${version}`;
   const sdNamespace = `http://ec.europa.eu/tracesnt/certificate/eudr/simplified-declaration/${version}`;
   const sdGetNamespace = sdGetActionsNamespace === 'dds' ? ddsNamespace : sdNamespace;
@@ -31,6 +35,8 @@ function buildProfile(version, { verifyNamespace, verifySoapAction, sdGetActions
     verifyNamespace,
     commonNamespace: `http://ec.europa.eu/tracesnt/certificate/eudr/common/${version}`,
     bodyNamespace: `http://ec.europa.eu/tracesnt/body/${version}`,
+    // Namespaces the BodyIdentity header is emitted in, in order (one header per namespace).
+    bodyIdentityNamespaces: Object.freeze([...bodyIdentityNamespaces]),
     verifySoapAction,
     sdSoapActions: Object.freeze({
       submitSd: `${sdNamespace}/submitSd`,
@@ -54,13 +60,17 @@ const API_VERSIONS = Object.freeze({
     verifyNamespace: 'http://ec.europa.eu/tracesnt/certificate/eudr/verify-declaration/v3',
     verifySoapAction: 'http://ec.europa.eu/tracesnt/certificate/eudr/verification/v3/verify-declaration',
     sdGetActionsNamespace: 'dds',
-    maxSdInternalReferenceLength: 14
+    maxSdInternalReferenceLength: 14,
+    bodyIdentityNamespaces: [BODY_IDENTITY_NAMESPACE]
   }),
   v4: buildProfile('v4', {
     verifyNamespace: 'http://ec.europa.eu/tracesnt/certificate/eudr/verification/v4',
     verifySoapAction: 'http://ec.europa.eu/tracesnt/certificate/eudr/verification/v4/verify-declaration',
     sdGetActionsNamespace: 'sd',
-    maxSdInternalReferenceLength: 50
+    maxSdInternalReferenceLength: 50,
+    // body/v4 per the V4 WSDL/XSD, then body/v3 because the EU V4 services only read that one
+    // (Acceptance, 2026-11-23). Drop the body/v3 entry once the EU reads body/v4.
+    bodyIdentityNamespaces: [BODY_IDENTITY_NAMESPACE_V4, BODY_IDENTITY_NAMESPACE]
   })
 });
 

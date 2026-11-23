@@ -173,7 +173,7 @@ class EudrDueDiligenceStatementServiceV3Transport {
   createBodyIdentityHeaderXml(bodyIdentity) {
     return buildBodyIdentityHeaderXml(
       bodyIdentity === undefined ? this.config.bodyIdentity : bodyIdentity,
-      this.apiProfile.bodyNamespace
+      this.apiProfile.bodyIdentityNamespaces
     );
   }
 

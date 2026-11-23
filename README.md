@@ -262,7 +262,7 @@ Bodies other than operators use the object form, which accepts exactly one ident
 | Aspect | Behaviour |
 |--------|-----------|
 | **Supported clients** | `EudrSubmissionClientV3/V4`, `EudrRetrievalClientV3/V4`, `EudrSimplifiedDeclarationClientV3/V4` (all 12 DDS + SD operations) |
-| **Namespace** | `http://ec.europa.eu/tracesnt/body/v3` on V3 clients, `http://ec.europa.eu/tracesnt/body/v4` on V4 clients — chosen automatically; a mismatched namespace is ignored or rejected by the server |
+| **Namespace** | `http://ec.europa.eu/tracesnt/body/v3` on V3 clients. V4 clients send the header twice with the same identifier: first in `http://ec.europa.eu/tracesnt/body/v4` (as the V4 WSDL declares), then in `body/v3`, because the EU V4 services currently read only the `body/v3` header (observed on Acceptance, 2026-11-23). Chosen automatically |
 | **Identifier kinds** | The schema allows four, but the documentation (v1.3, §1.2.4) states only `OperatorAccessIdentifier` is accepted on EUDR endpoints; the others are rejected with `UnauthenticatedException` |
 | **Not supported** | `EudrVerifyDeclarationClientV3/V4` — the Verify Declaration WSDL does not declare the header |
 | **When omitted** | No header is sent and the request is byte-identical to previous library versions — single-operator users need to change nothing |
@@ -730,7 +730,7 @@ console.log(ddsInfo[0].status, ddsInfo[0].referenceNumberInfo);
 |---|---|---|---|
 | Classes | `Eudr…ClientV3` | `Eudr…ClientV4` | Rename the class; config and method calls stay the same |
 | Namespaces | `…/v3` | `…/v4`; Verify is **renamed** `verify-declaration/v3` → `verification/v4` | Nothing — the library builds the envelopes |
-| `BodyIdentity` header | `http://ec.europa.eu/tracesnt/body/v3` | `http://ec.europa.eu/tracesnt/body/v4` | Nothing — `bodyIdentity` uses the namespace of the client's version |
+| `BodyIdentity` header | `http://ec.europa.eu/tracesnt/body/v3` | `http://ec.europa.eu/tracesnt/body/v4` and `body/v3` (the EU V4 services read only `body/v3`, see [multi-operator authentication](#multi-operator-authentication)) | Nothing — the client picks the namespaces of its version |
 | SD `internalReferenceNumber` | max 14 characters | max **50** characters | Longer references are accepted by `EudrSimplifiedDeclarationClientV4` |
 | SD `getSd*` SOAPActions | published under the DDS namespace (WSDL quirk) | fixed to the SD namespace | Nothing |
 | Overview responses | — | `referenceNumberInfo` on every `ddsInfo` / `sdInfo` entry | Optional: show it next to `referenceNumber`. It is free text — don't parse it |

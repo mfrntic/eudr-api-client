@@ -19,6 +19,7 @@ const {
 } = require('../../services');
 const { extractUserMessage } = require('../../utils/soap-response');
 const { getApiVersionProfile } = require('../../utils/eudr-api-versions');
+const { EudrRetrievalClientV3 } = require('../../services');
 
 const NS = {
   dds: 'http://ec.europa.eu/tracesnt/certificate/eudr/due-diligence-statement/v4',
@@ -129,21 +130,6 @@ describe('EudrSubmissionClientV4', function() {
     for (const operation of ['amendDds', 'withdrawDds']) {
       expect(client.transport.soapActionFor(operation)).to.equal(`${NS.dds}/${operation}`);
     }
-  });
-
-  it('puts BodyIdentity in the body/v4 namespace', function() {
-    const client = new EudrSubmissionClientV4({ ...baseConfig, bodyIdentity: 'OPERATOR12345' });
-    const envelope = client.transport.createWithdrawSoapEnvelope('071874bd-8c62-4cac-8eb6-b2fbe003410c');
-
-    expect(envelope).to.include(`<body:BodyIdentity xmlns:body="${NS.body}">`);
-    expect(envelope).to.include('<OperatorAccessIdentifier>OPERATOR12345</OperatorAccessIdentifier>');
-  });
-
-  it('keeps V3 BodyIdentity in the body/v3 namespace', function() {
-    const client = new EudrSubmissionClientV3({ ...baseConfig, bodyIdentity: 'OPERATOR12345' });
-    const envelope = client.transport.createWithdrawSoapEnvelope('071874bd-8c62-4cac-8eb6-b2fbe003410c');
-
-    expect(envelope).to.include('<body:BodyIdentity xmlns:body="http://ec.europa.eu/tracesnt/body/v3">');
   });
 
   it('emits summaryAddress between operatorAddress and operatorEmail (XSD order)', function() {
@@ -495,5 +481,83 @@ describe('EudrUserMessageHeaderV4', function() {
     expect(getApiVersionProfile('v4').bodyNamespace).to.equal(NS.body);
     expect(getApiVersionProfile().version).to.equal('v3');
     expect(() => getApiVersionProfile('v5')).to.throw(/Unsupported EUDR API version/);
+  });
+});
+
+// EU V4 services only read BodyIdentity in body/v3 (Acceptance, 2026-11-23), so V4 sends it in
+// body/v4 (per the WSDL) and then body/v3 (what the EU reads). V3 sends body/v3 only.
+describe('BodyIdentity header namespaces (V4 body/v4 + body/v3 workaround)', function() {
+  const BODY_V3 = 'http://ec.europa.eu/tracesnt/body/v3';
+  const BODY_V4 = NS.body;
+  const UUID = '071874bd-8c62-4cac-8eb6-b2fbe003410c';
+  const ID = 'OPERATOR12345';
+
+  function bodyIdentityHeaders(envelope) {
+    const re = /<body:BodyIdentity xmlns:body="([^"]+)">\s*<(\w+)>([^<]*)<\/\2>\s*<\/body:BodyIdentity>/g;
+    const found = [];
+    let match;
+    while ((match = re.exec(envelope)) !== null) {
+      found.push({ namespace: match[1], element: match[2], value: match[3] });
+    }
+    return found;
+  }
+
+  const envelopeBuilders = {
+    'DDS submission': (Client, config, id) => new Client(config).transport.createWithdrawSoapEnvelope(UUID, id),
+    'DDS retrieval': (Client, config, id) => new Client(config).transport.createGetDdsSoapEnvelope([UUID], id),
+    SD: (Client, config, id) => new Client(config).createWithdrawSoapEnvelope(UUID, id)
+  };
+  const clients = {
+    'DDS submission': { v3: EudrSubmissionClientV3, v4: EudrSubmissionClientV4 },
+    'DDS retrieval': { v3: EudrRetrievalClientV3, v4: EudrRetrievalClientV4 },
+    SD: { v3: EudrSimplifiedDeclarationClientV3, v4: EudrSimplifiedDeclarationClientV4 }
+  };
+
+  for (const kind of Object.keys(envelopeBuilders)) {
+    const build = envelopeBuilders[kind];
+
+    it(`${kind} V4 sends body/v4 then body/v3, same identifier`, function() {
+      const headers = bodyIdentityHeaders(build(clients[kind].v4, { ...baseConfig, bodyIdentity: ID }));
+      expect(headers).to.deep.equal([
+        { namespace: BODY_V4, element: 'OperatorAccessIdentifier', value: ID },
+        { namespace: BODY_V3, element: 'OperatorAccessIdentifier', value: ID }
+      ]);
+    });
+
+    it(`${kind} V4 per-call override is sent in both namespaces`, function() {
+      const headers = bodyIdentityHeaders(build(clients[kind].v4, { ...baseConfig, bodyIdentity: ID },
+        { otherBodyAccessIdentifier: 'CUSTOMS-XYZ' }));
+      expect(headers.map((h) => h.namespace)).to.deep.equal([BODY_V4, BODY_V3]);
+      expect(headers.every((h) => h.element === 'OtherBodyAccessIdentifier' && h.value === 'CUSTOMS-XYZ')).to.equal(true);
+    });
+
+    it(`${kind} V3 sends body/v3 only`, function() {
+      const headers = bodyIdentityHeaders(build(clients[kind].v3, { ...baseConfig, bodyIdentity: ID }));
+      expect(headers).to.deep.equal([{ namespace: BODY_V3, element: 'OperatorAccessIdentifier', value: ID }]);
+    });
+
+    for (const version of ['v3', 'v4']) {
+      it(`${kind} ${version} without identity has no BodyIdentity and is byte-identical to a suppressed one`, function() {
+        const Client = clients[kind][version];
+        const none = build(Client, baseConfig);
+        expect(none).to.not.include('BodyIdentity');
+        expect(none).to.not.include('tracesnt/body/');
+        // A configured identity suppressed per call (null) must give exactly the same bytes,
+        // apart from the per-request WS-Security nonce/timestamp/digest.
+        const suppressed = build(Client, { ...baseConfig, bodyIdentity: ID }, null);
+        const strip = (xml) => xml
+          .replace(/<wsse:Nonce[^>]*>[^<]*<\/wsse:Nonce>/, '')
+          .replace(/<wsse:Password[^>]*>[^<]*<\/wsse:Password>/, '')
+          .replace(/<wsu:Created>[^<]*<\/wsu:Created>/g, '')
+          .replace(/<wsu:Expires>[^<]*<\/wsu:Expires>/g, '')
+          .replace(/wsu:Id="[^"]*"/g, '');
+        expect(strip(suppressed)).to.equal(strip(none));
+      });
+    }
+  }
+
+  it('exposes the BodyIdentity namespaces on the version profiles', function() {
+    expect(getApiVersionProfile('v3').bodyIdentityNamespaces).to.deep.equal([BODY_V3]);
+    expect(getApiVersionProfile('v4').bodyIdentityNamespaces).to.deep.equal([BODY_V4, BODY_V3]);
   });
 });

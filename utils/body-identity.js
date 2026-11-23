@@ -6,8 +6,20 @@
  * The header is declared on all six DDS V3 and all six SD V3 operations; it is NOT declared
  * on the Verify Declaration V3 service.
  *
- * The V4 services (release 8.2.2) declare the same header under http://ec.europa.eu/tracesnt/body/v4;
- * the namespace must match the endpoint version, otherwise the header is ignored or rejected.
+ * The V4 services (release 8.2.2) declare the same header under http://ec.europa.eu/tracesnt/body/v4
+ * in their WSDL/XSD. Observed EU behaviour differs (proven on Acceptance, 2026-11-23): the V4
+ * endpoints EUDRDueDiligenceStatementServiceV4 and EUDRSimplifiedDeclarationServiceV4 only read a
+ * BodyIdentity in body/v3; a body/v4 header is silently ignored, so a TRACES user belonging to
+ * several operators gets EUDR_WEBSERVICE_USER_FROM_MANY_OPERATOR on every V4 submit. Withdrawing a
+ * random UUID with a foreign identifier showed it: body/v3 (alone or together with body/v4) gives
+ * 401 UnauthenticatedException (header read); body/v4 alone gives EUDR_API_DECLARATION_NOT_FOUND
+ * (header ignored, same as sending no identity at all).
+ *
+ * Workaround: on V4 the header is sent twice with the same identifier, first in body/v4 (per the
+ * WSDL), then in body/v3 (what the EU actually reads). V3 sends body/v3 only. The namespaces come
+ * from the version profile (`bodyIdentityNamespaces` in utils/eudr-api-versions.js). Drop the
+ * body/v3 entry from the V4 profile once the EU reads body/v4 -
+ * tests/services/body-identity-namespace-v4.integration.probe.js detects that change.
  *
  * Wire contract (namespace http://ec.europa.eu/tracesnt/body/v3, `elementFormDefault` absent
  * so the child element is unqualified):
@@ -144,20 +156,24 @@ function normalizeBodyIdentity(bodyIdentity) {
  * The namespace is declared inline so envelopes without a bodyIdentity stay byte-identical
  * to the pre-8.2.1 output.
  *
+ * When several namespaces are given, one header per namespace is emitted in that order, all
+ * carrying the same identifier (the V4 body/v4 + body/v3 workaround described above).
+ *
  * @param {string|Object} [bodyIdentity]
- * @param {string} [namespace=BODY_IDENTITY_NAMESPACE] body namespace of the target service version
+ * @param {string|string[]} [namespaces=BODY_IDENTITY_NAMESPACE] body namespace(s) of the target service version
  * @returns {string}
  */
-function buildBodyIdentityHeaderXml(bodyIdentity, namespace = BODY_IDENTITY_NAMESPACE) {
+function buildBodyIdentityHeaderXml(bodyIdentity, namespaces = BODY_IDENTITY_NAMESPACE) {
   const normalized = normalizeBodyIdentity(bodyIdentity);
   if (!normalized) {
     return '';
   }
 
-  return `
+  const list = Array.isArray(namespaces) ? namespaces : [namespaces];
+  return list.map((namespace) => `
         <body:BodyIdentity xmlns:body="${namespace}">
             <${normalized.element}>${escapeXml(normalized.value)}</${normalized.element}>
-        </body:BodyIdentity>`;
+        </body:BodyIdentity>`).join('');
 }
 
 module.exports = {
