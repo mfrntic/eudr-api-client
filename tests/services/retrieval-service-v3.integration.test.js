@@ -117,8 +117,12 @@ for (const api of API_VERSIONS) {
         expect(overview.referenceNumber).to.equal(KNOWN_DDS.referenceNumber);
         expect(overview.internalReferenceNumber).to.equal(KNOWN_DDS.internalReferenceNumber);
         if (api.label === 'V4') {
-          // V4-only OverviewType.referenceNumberInfo: free text, populated in every lifecycle state.
-          expect(overview.referenceNumberInfo).to.be.a('string').and.not.empty;
+          // V4-only OverviewType.referenceNumberInfo is optional (minOccurs="0"). Up to release 8.2.2
+          // getDds carried it; since 8.2.3 (Acceptance, 2026-11-26) getDds by UUID omits it while
+          // getDdsByInternalReference still sends it (asserted in the next test).
+          if (overview.referenceNumberInfo !== undefined) {
+            expect(overview.referenceNumberInfo).to.be.a('string').and.not.empty;
+          }
         } else {
           expect(overview.referenceNumberInfo).to.equal(undefined);
         }
@@ -132,6 +136,11 @@ for (const api of API_VERSIONS) {
         const overview = result.ddsInfo.find((item) => item.uuid === KNOWN_DDS.uuid);
         expect(overview, `expected uuid ${KNOWN_DDS.uuid} to be present in the ddsInfo results`).to.exist;
         expect(overview.referenceNumber).to.equal(KNOWN_DDS.referenceNumber);
+        if (api.label === 'V4') {
+          expect(overview.referenceNumberInfo).to.be.a('string').and.not.empty;
+        } else {
+          expect(overview.referenceNumberInfo).to.equal(undefined);
+        }
       });
 
       // Release 8.2.2 discontinued detail retrieval over the API on V3 and V4 alike: the server

@@ -18,7 +18,7 @@ The Commission released a **V4 API** (API documentation v1.3) alongside V3. V3 s
 
 See [V4 Clients (release 8.2.2)](#v4-clients-release-822) for the differences, and note that **`getDdsByIdentifiers` / `getSdByIdentifiers` no longer return content on V3 or V4** (detail is UI-only since 8.2.2).
 
-**API documentation v1.4 (2026-11-30)** changes no WSDL/XSD: all V3 and V4 schemas served by Acceptance are byte-identical to the 8.2.2 snapshot. Version 2.2.2 of this library adds client-side `goodsMeasure` quantity checks, an Echo-in-production warning and the new authentication-key guidance. See [Documentation v1.4 changes](#documentation-v14-changes-2026-11-30).
+**Release 8.2.3 / API documentation v1.4 (2026-11-30)** changes no WSDL/XSD: all V3 and V4 schemas served by Acceptance are byte-identical to the 8.2.2 snapshot. Version 2.2.2 of this library adds client-side `goodsMeasure` quantity checks, an Echo-in-production warning and the new authentication-key guidance. See [Release 8.2.3 and documentation v1.4 changes](#release-823-and-documentation-v14-changes-2026-11-30).
 
 ## ⚠️ V1 / V2 are discontinued — use V3
 
@@ -729,6 +729,7 @@ const { uuid } = await submission.submitDds({ operatorRole: 'OPERATOR', statemen
 const { ddsInfo, userMessage } = await retrieval.getDds(uuid);
 console.log(ddsInfo[0].status, ddsInfo[0].referenceNumberInfo);
 // SUBMITTED 'The submission is currently under analysis by the system'
+// referenceNumberInfo is optional: since release 8.2.3, getDds by UUID may omit it (undefined)
 ```
 
 #### Migrating from V3 to V4
@@ -740,7 +741,7 @@ console.log(ddsInfo[0].status, ddsInfo[0].referenceNumberInfo);
 | `BodyIdentity` header | `http://ec.europa.eu/tracesnt/body/v3` | `http://ec.europa.eu/tracesnt/body/v4` and `body/v3` (the EU V4 services read only `body/v3`, see [multi-operator authentication](#multi-operator-authentication)) | Nothing — the client picks the namespaces of its version |
 | SD `internalReferenceNumber` | max 14 characters | max **50** characters | Longer references are accepted by `EudrSimplifiedDeclarationClientV4` |
 | SD `getSd*` SOAPActions | published under the DDS namespace (WSDL quirk) | fixed to the SD namespace | Nothing |
-| Overview responses | — | `referenceNumberInfo` on every `ddsInfo` / `sdInfo` entry | Optional: show it next to `referenceNumber`. It is free text — don't parse it |
+| Overview responses | — | optional `referenceNumberInfo` on `ddsInfo` / `sdInfo` entries | Optional: show it next to `referenceNumber`. It is free text — don't parse it, and don't require it: since release 8.2.3, `getDds` by UUID omits it, while `getDdsByInternalReference` still sends it |
 | `representedOperator` | — | optional `summaryAddress: { name, country }` | Optional on submission; responses may carry it. A V3 client rejects it (`EUDR_V3_SUMMARY_ADDRESS_NOT_SUPPORTED`) |
 | Status values | — | new `CANCELLED` ("cancelled by the operator before availability") | Handle it wherever you switch on `status` |
 | Announcements | — | `EudrUserMessage` SOAP response header | Read `result.userMessage` (string or `null`); also on thrown errors as `error.userMessage` |
@@ -764,7 +765,16 @@ The Commission expects API users to follow these rules; the library does not enf
 - At most **100 UUIDs** per `getDds` / `getSd` call (enforced client-side) and 1,000 results per internal-reference lookup.
 - Wait **at least one hour** after submission before polling for the reference number, and cache results instead of re-requesting them.
 
-#### Documentation v1.4 changes (2026-11-30)
+#### Release 8.2.3 and documentation v1.4 changes (2026-11-30)
+
+Release **8.2.3** is deployed on Acceptance and Production. For the API it brings documentation v1.4 and server-side fixes for "errors affecting specific DDS and SD retrieval and verification calls" (Commission e-mail, November 2026). V3 remains supported until further notice. Those fixes do not touch the WSDL/XSD. They change behaviour only, so the retrieval and verification calls were re-checked live on Acceptance (V3 and V4, 2026-11-26):
+
+| Call | Result after 8.2.3 | Change |
+|---|---|---|
+| `getDds(uuid)` / `getDdsByInternalReference` for known AVAILABLE DDS | Correct overview, `status: AVAILABLE` | **V4 `getDds` by UUID no longer returns `referenceNumberInfo`**; `getDdsByInternalReference` still does. The field is optional, so your code must tolerate `undefined` |
+| `getDds` / `getSd` / `getSdByInternalReference` for unknown records | `NotFoundException` → `EUDR_NOT_FOUND` (404) | none |
+| `getDdsByIdentifiers` / `getSdByIdentifiers` | `NotFoundException` → `EUDR_DETAIL_RETRIEVAL_UNSUPPORTED` | none (same fault texts) |
+| `verifyDeclaration` | `EXISTING_USABLE` + `AVAILABLE` for valid pairs; `NON_EXISTENT` for a wrong verification number or unknown reference | none |
 
 The Commission published *Operator API Reference v1.4* and *Downstream Operator and Trader API Reference v1.4*. The live V3 and V4 WSDL/XSD files on Acceptance were re-fetched and are byte-identical to the 8.2.2 snapshot, so nothing changed on the wire. The documentation changes, and what the library does about them:
 

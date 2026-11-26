@@ -2,8 +2,8 @@
 
 ## 2.2.2 - 2026-11-26
 
-Conformance with *Operator API Reference v1.4* and *Downstream Operator and Trader API Reference
-v1.4* (documentation release 2026-11-30). The live V3 and V4 WSDL/XSD files on Acceptance were
+Conformance with Information System release **8.2.3**, *Operator API Reference v1.4* and
+*Downstream Operator and Trader API Reference v1.4* (documentation release 2026-11-30). The live V3 and V4 WSDL/XSD files on Acceptance were
 re-fetched and are identical to the 8.2.2 snapshot, so there is no wire change. Audit:
 [docs/analysis/api-docs-v1.4-conformance.md](docs/analysis/api-docs-v1.4-conformance.md).
 
@@ -20,9 +20,17 @@ re-fetched and are identical to the 8.2.2 snapshot, so there is no wire change. 
 - `EudrEchoClient` logs a warning when pointed at production: per v1.4 the Echo Service exists in
   acceptance only.
 
+### Changed
+
+- Release 8.2.3 behaviour: V4 `getDds` by UUID no longer returns `referenceNumberInfo`, while
+  `getDdsByInternalReference` still does. The field is optional in the XSD, and the client already
+  leaves it `undefined` when absent. The live retrieval suite now treats it as optional on `getDds`
+  and asserts it on `getDdsByInternalReference`. All other retrieval and verification responses were
+  re-checked live on V3 and V4 and are unchanged.
+
 ### Documentation
 
-- README: "Documentation v1.4 changes" section (authentication-key validity and renewal, Echo in
+- README: "Release 8.2.3 and documentation v1.4 changes" section (live re-check table, authentication-key validity and renewal, Echo in
   acceptance only, status page, commodities limit 200, `get*ByIdentifiers` wording), updated
   units-of-measure FAQ, HS code length corrected to 2–10 digits in the type reference.
 - v1.4 PDFs added to `docs/eudr_docs_v4/`.
