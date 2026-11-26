@@ -28,7 +28,8 @@ const {
   MAX_PRODUCERS,
   MAX_SPECIES_INFO,
   encodeGeoJsonBase64,
-  generateSummaryAddressXml
+  generateSummaryAddressXml,
+  validateGoodsMeasure
 } = require('../utils/eudr-v3-schema');
 
 const { warnDetailRetrievalDeprecated } = require('../utils/deprecation');
@@ -330,7 +331,7 @@ ${bodyXml}
 
     for (const commodity of commodities) {
       xml += '<dds:commodities>';
-      xml += this.generateCommodityXml(commodity);
+      xml += this.generateCommodityXml(commodity, statement.activityType);
       xml += '</dds:commodities>';
     }
 
@@ -371,7 +372,7 @@ ${bodyXml}
     return xml;
   }
 
-  generateCommodityXml(commodity) {
+  generateCommodityXml(commodity, activityType) {
     let xml = '';
 
     if (commodity.position !== undefined) {
@@ -402,6 +403,7 @@ ${bodyXml}
       xml += `<eudrCommon:descriptionOfGoods>${this.escapeXml(commodity.descriptors.descriptionOfGoods)}</eudrCommon:descriptionOfGoods>`;
 
       const measure = commodity.descriptors.goodsMeasure;
+      validateGoodsMeasure(measure, activityType);
       xml += '<eudrCommon:goodsMeasure>';
       if (measure.percentageEstimationOrDeviation !== undefined) {
         xml += `<eudrCommon:percentageEstimationOrDeviation>${this.escapeXml(measure.percentageEstimationOrDeviation)}</eudrCommon:percentageEstimationOrDeviation>`;

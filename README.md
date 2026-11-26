@@ -18,6 +18,8 @@ The Commission released a **V4 API** (API documentation v1.3) alongside V3. V3 s
 
 See [V4 Clients (release 8.2.2)](#v4-clients-release-822) for the differences, and note that **`getDdsByIdentifiers` / `getSdByIdentifiers` no longer return content on V3 or V4** (detail is UI-only since 8.2.2).
 
+**API documentation v1.4 (2026-11-30)** changes no WSDL/XSD: all V3 and V4 schemas served by Acceptance are byte-identical to the 8.2.2 snapshot. Version 2.2.2 of this library adds client-side `goodsMeasure` quantity checks, an Echo-in-production warning and the new authentication-key guidance. See [Documentation v1.4 changes](#documentation-v14-changes-2026-11-30).
+
 ## ⚠️ V1 / V2 are discontinued — use V3
 
 The EUDR Information System now only accepts **V3** requests. As of this writing, the acceptance environment rejects V1/V2 requests with a SOAP fault: `"This API version has been discontinued. Please use the V3 API endpoints."` **V1 and V2 client code is no longer functional against the live system.**
@@ -582,6 +584,9 @@ All of these are thrown **before any network call**, carry `error.eudrSpecific =
 | `EUDR_V3_SPECIES_INFO_LIMIT` | more than 500 `speciesInfo` entries on one commodity (DDS only — SD has no `speciesInfo`) |
 | `EUDR_V3_DESCRIPTION_OF_GOODS_REQUIRED` | `descriptors` was provided without `descriptionOfGoods` — both children of `CommercialDescriptionType` are mandatory |
 | `EUDR_V3_GOODS_MEASURE_REQUIRED` | `descriptors` was provided without `goodsMeasure` |
+| `EUDR_V3_NET_WEIGHT_REQUIRED` | `activityType` is `IMPORT` or `EXPORT` and a commodity has no `goodsMeasure.netWeight` (same rule in DDS and SD) |
+| `EUDR_V3_GOODS_MEASURE_QUANTITY_REQUIRED` | `activityType` is `DOMESTIC` and a commodity has neither `netWeight` nor `supplementaryUnit` |
+| `EUDR_V3_SUPPLEMENTARY_UNIT_QUALIFIER_REQUIRED` | `supplementaryUnit` was provided without `supplementaryUnitQualifier` |
 | `EUDR_V3_GEOJSON_INVALID` | `geometryGeojson` is neither a base64 string, a `Buffer`, nor a GeoJSON object |
 | `EUDR_V3_BODY_IDENTITY_INVALID` | `bodyIdentity` has zero, several, or unknown identifier fields |
 | `EUDR_V3_BODY_IDENTITY_TOO_LONG` | a `bodyIdentity` value longer than its schema limit (16 characters; 32 for `otherBodyAccessIdentifier`) |
@@ -622,10 +627,10 @@ See each V3 client's **Error Handling** subsection below for worked examples.
 
 | Service | Class | Automatic Endpoint | Manual Override | Specification |
 |---------|-------|-------------------|-----------------|------------------|
-| **DDS Submission (V4)** | `EudrSubmissionClientV4` | ✅ Yes | ✅ Yes | Operator API v1.3 |
-| **DDS Retrieval (V4)** | `EudrRetrievalClientV4` | ✅ Yes | ✅ Yes | Operator API v1.3 |
-| **Simplified Declaration (V4)** | `EudrSimplifiedDeclarationClientV4` | ✅ Yes | ✅ Yes | Operator API v1.3 |
-| **Verify Declaration (V4)** | `EudrVerifyDeclarationClientV4` | ✅ Yes | ✅ Yes | Downstream Operator & Trader API v1.3 |
+| **DDS Submission (V4)** | `EudrSubmissionClientV4` | ✅ Yes | ✅ Yes | Operator API v1.4 |
+| **DDS Retrieval (V4)** | `EudrRetrievalClientV4` | ✅ Yes | ✅ Yes | Operator API v1.4 |
+| **Simplified Declaration (V4)** | `EudrSimplifiedDeclarationClientV4` | ✅ Yes | ✅ Yes | Operator API v1.4 |
+| **Verify Declaration (V4)** | `EudrVerifyDeclarationClientV4` | ✅ Yes | ✅ Yes | Downstream Operator & Trader API v1.4 |
 | **DDS Submission (V3)** | `EudrSubmissionClientV3` | ✅ Yes | ✅ Yes | Operator API v1.0 |
 | **DDS Retrieval (V3)** | `EudrRetrievalClientV3` | ✅ Yes | ✅ Yes | Operator API v1.0 |
 | **Simplified Declaration (V3)** | `EudrSimplifiedDeclarationClientV3` | ✅ Yes | ✅ Yes | Operator API v1.0 |
@@ -677,6 +682,8 @@ const verifyDeclarationV3Client = new EudrVerifyDeclarationClientV3({
 ### Echo Service
 
 Test connectivity and authentication with the EUDR system.
+
+> **Acceptance only.** Per API Reference v1.4 the Echo Service exists in the acceptance environment only. The client logs a warning when it is pointed at the production endpoint. In production, do not call the API on a schedule to check connectivity: make the real call when you need it, and if it fails, check the [EUDR status page](https://status.eudr.webcloud.ec.europa.eu/status.html). If the system is up, one lightweight real call with the most restrictive filters (an empty result is fine) confirms credentials and network access.
 
 ```javascript
 const { EudrEchoClient } = require('eudr-api-client');
@@ -757,7 +764,21 @@ The Commission expects API users to follow these rules; the library does not enf
 - At most **100 UUIDs** per `getDds` / `getSd` call (enforced client-side) and 1,000 results per internal-reference lookup.
 - Wait **at least one hour** after submission before polling for the reference number, and cache results instead of re-requesting them.
 
-Schema snapshot and full audit: [`docs/eudr_docs 8.2.2/`](docs/eudr_docs%208.2.2/README.md), [`docs/analysis/release-8.2.2-v4-conformance.md`](docs/analysis/release-8.2.2-v4-conformance.md).
+#### Documentation v1.4 changes (2026-11-30)
+
+The Commission published *Operator API Reference v1.4* and *Downstream Operator and Trader API Reference v1.4*. The live V3 and V4 WSDL/XSD files on Acceptance were re-fetched and are byte-identical to the 8.2.2 snapshot, so nothing changed on the wire. The documentation changes, and what the library does about them:
+
+| v1.4 change | Library impact |
+|---|---|
+| `GoodsMeasureType` now states the quantity rules: IMPORT/EXPORT need `netWeight` (kg); DOMESTIC needs `netWeight` or `supplementaryUnit`; a `supplementaryUnit` needs its `supplementaryUnitQualifier` | **New in 2.2.2:** checked client-side in DDS and SD (V3 and V4) before sending: `EUDR_V3_NET_WEIGHT_REQUIRED`, `EUDR_V3_GOODS_MEASURE_QUANTITY_REQUIRED`, `EUDR_V3_SUPPLEMENTARY_UNIT_QUALIFIER_REQUIRED`. The server already enforced these rules; you now get the error before the request is sent. |
+| The Echo Service is available in **acceptance only** | **New in 2.2.2:** `EudrEchoClient` logs a warning when its endpoint is production. See [Echo Service](#echo-service). |
+| Authentication key: system-generated, 40 alphanumeric characters, valid **2 years** from activation. It can be renewed from 180 days before expiry (and after expiry) under *Web Services Access* in the TRACES profile. Renewal does not revoke the old key, which works until its own expiry. | No code change. Keep the key in configuration (`password`), not in code or logs. When you renew, roll out the new key before the old one expires. If the key may have been exposed, revoke the old access as well. |
+| `getDdsByIdentifiers` / `getSdByIdentifiers` are described as discontinued (detail in the web UI only, for non-SME downstream operators and traders) | No change. The calls were already deprecated and surfaced as `EUDR_DETAIL_RETRIEVAL_UNSUPPORTED`. |
+| Business rule table: maximum commodities per DDS raised from 100 to **200** | No change. The library already capped at 200, the XSD `maxOccurs`. |
+| Grouping: referenced declarations **and/or statements** receive `GROUPED` status | No change (wording only). |
+| The Competent Authority service (`EUDR4Authorities`) now has its own V4 | Out of scope; this library does not implement the Competent Authority API. |
+
+Schema snapshot and full audit: [`docs/eudr_docs 8.2.2/`](docs/eudr_docs%208.2.2/README.md), [`docs/analysis/release-8.2.2-v4-conformance.md`](docs/analysis/release-8.2.2-v4-conformance.md), [`docs/analysis/api-docs-v1.4-conformance.md`](docs/analysis/api-docs-v1.4-conformance.md).
 
 ---
 
@@ -1590,12 +1611,12 @@ const request = {
         descriptionOfGoods: String,     // max 150 chars
         goodsMeasure: {
           percentageEstimationOrDeviation: Number, // optional
-          netWeight: Number,            // mandatory if activityType is IMPORT/EXPORT, in Kg
-          supplementaryUnit: Number,    // optional
+          netWeight: Number,            // in kg; mandatory if activityType is IMPORT/EXPORT
+          supplementaryUnit: Number,    // DOMESTIC: netWeight or supplementaryUnit is required
           supplementaryUnitQualifier: String // required if supplementaryUnit is set (e.g. 'MTQ')
         }
       },
-      hsHeading: String,                // HS code, 2-6 digits
+      hsHeading: String,                // HS code, 2-10 digits
       speciesInfo: {                    // optional, for wood-based products
         scientificName: String,
         commonName: String
@@ -2062,7 +2083,13 @@ const client = new EudrSubmissionClientV3({
 
 #### Q: How do units-of-measure business rules work in V3?
 
-**A**: Unlike the legacy V2 client, **V3 does not pre-validate units-of-measure business rules client-side** — this is now entirely server-enforced. Submit your request and handle the resulting `BusinessRulesValidationException` fault if the server rejects it:
+**A**: Since 2.2.2 the V3/V4 DDS and SD clients check the basic quantity rules from API Reference v1.4 before sending:
+
+- `IMPORT` / `EXPORT`: `netWeight` (kg) is mandatory → `EUDR_V3_NET_WEIGHT_REQUIRED`
+- `DOMESTIC`: at least one of `netWeight` or `supplementaryUnit` → `EUDR_V3_GOODS_MEASURE_QUANTITY_REQUIRED`
+- `supplementaryUnit` needs `supplementaryUnitQualifier` → `EUDR_V3_SUPPLEMENTARY_UNIT_QUALIFIER_REQUIRED`
+
+The HS-code-specific rules (which supplementary unit type an HS code needs, percentage limits) are **not** replicated client-side, unlike the legacy V2 client. The server enforces them, so handle the `BusinessRulesValidationException` fault:
 
 ```javascript
 try {
@@ -2073,8 +2100,9 @@ try {
       commodities: [{
         hsHeading: '4701',
         descriptors: {
+          descriptionOfGoods: 'Pulp',
           goodsMeasure: {
-            // Missing netWeight - the server, not the client, will reject this for IMPORT/EXPORT
+            // Missing netWeight: rejected client-side with EUDR_V3_NET_WEIGHT_REQUIRED
             supplementaryUnit: 50,
             supplementaryUnitQualifier: 'KSD'
           }
@@ -2083,13 +2111,15 @@ try {
     }
   });
 } catch (error) {
-  if (error.details?.soapFault) {
+  if (error.eudrErrorCode) {
+    console.error('Client-side validation:', error.eudrErrorCode, error.message);
+  } else if (error.details?.soapFault) {
     console.error('Business rule violated:', error.details.soapFault.faultString);
   }
 }
 ```
 
-See the historical [V2 units-of-measure validation](#legacy-v1--v2-api-reference-deprecated--non-functional) rules in the legacy section for the rule *content* (still useful as documentation of what the V3 server enforces), even though V3 no longer replicates the check client-side.
+See the historical [V2 units-of-measure validation](#legacy-v1--v2-api-reference-deprecated--non-functional) rules in the legacy section for the full rule content that the server enforces.
 
 #### Q: How do flexible array fields work in V3?
 

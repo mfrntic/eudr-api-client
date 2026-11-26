@@ -140,7 +140,53 @@ function generateSummaryAddressXml(summaryAddress, apiVersion, escapeXml) {
   return `<eudrCommon:summaryAddress>${xml}</eudrCommon:summaryAddress>`;
 }
 
+function hasValue(value) {
+  return value !== undefined && value !== null && value !== '';
+}
+
+/**
+ * Quantity rules for eudrCommon:GoodsMeasureType. The XSD makes every field optional, so these
+ * rules only exist as business rules; API Reference v1.4 states them on the type itself:
+ * - IMPORT / EXPORT: netWeight (kg) is mandatory.
+ * - DOMESTIC: at least one of netWeight or supplementaryUnit.
+ * - supplementaryUnit requires supplementaryUnitQualifier.
+ * Checked client-side so the caller gets a precise error instead of a server fault.
+ *
+ * @param {Object} measure - commodity.descriptors.goodsMeasure
+ * @param {string} [activityType] - DOMESTIC / IMPORT / EXPORT; activity rules are skipped when absent
+ * @throws {Error} with eudrErrorCode when a rule is broken
+ */
+function validateGoodsMeasure(measure, activityType) {
+  const fail = (message, code) => {
+    const error = new Error(message);
+    error.eudrErrorCode = code;
+    error.eudrSpecific = true;
+    throw error;
+  };
+
+  if (activityType === 'IMPORT' || activityType === 'EXPORT') {
+    if (!hasValue(measure.netWeight)) {
+      fail(`goodsMeasure.netWeight (kg) is mandatory for ${activityType} activities.`, 'EUDR_V3_NET_WEIGHT_REQUIRED');
+    }
+  } else if (activityType === 'DOMESTIC') {
+    if (!hasValue(measure.netWeight) && !hasValue(measure.supplementaryUnit)) {
+      fail(
+        'goodsMeasure needs at least one quantity for DOMESTIC activities: netWeight (kg) or supplementaryUnit.',
+        'EUDR_V3_GOODS_MEASURE_QUANTITY_REQUIRED'
+      );
+    }
+  }
+
+  if (hasValue(measure.supplementaryUnit) && !hasValue(measure.supplementaryUnitQualifier)) {
+    fail(
+      'goodsMeasure.supplementaryUnitQualifier is required when supplementaryUnit is provided.',
+      'EUDR_V3_SUPPLEMENTARY_UNIT_QUALIFIER_REQUIRED'
+    );
+  }
+}
+
 module.exports = {
+  validateGoodsMeasure,
   generateSummaryAddressXml,
   IDENTIFIER_TYPES,
   MAX_OPERATOR_REFERENCE_NUMBERS,

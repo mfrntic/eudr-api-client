@@ -863,4 +863,29 @@ describe('EudrSimplifiedDeclarationClientV3', function() {
       }
     });
   });
+
+  describe('goodsMeasure quantity rules (API Reference v1.4)', function() {
+    const build = (activityType, goodsMeasure) => new EudrSimplifiedDeclarationClientV3(baseConfig).createSubmitSoapEnvelope({
+      operatorRole: 'MICRO_OPERATOR',
+      statement: {
+        ...validStatement,
+        activityType,
+        commodities: [{ ...validStatement.commodities[0], descriptors: { descriptionOfGoods: 'Test cocoa', goodsMeasure } }]
+      }
+    });
+    const codeOf = fn => { try { fn(); } catch (error) { return error.eudrErrorCode; } return null; };
+
+    it('should require netWeight for IMPORT', function() {
+      expect(codeOf(() => build('IMPORT', {}))).to.equal('EUDR_V3_NET_WEIGHT_REQUIRED');
+    });
+
+    it('should require at least one quantity for DOMESTIC', function() {
+      expect(codeOf(() => build('DOMESTIC', {}))).to.equal('EUDR_V3_GOODS_MEASURE_QUANTITY_REQUIRED');
+      expect(codeOf(() => build('DOMESTIC', { supplementaryUnit: 3, supplementaryUnitQualifier: 'NAR' }))).to.equal(null);
+    });
+
+    it('should require supplementaryUnitQualifier when supplementaryUnit is provided', function() {
+      expect(codeOf(() => build('DOMESTIC', { supplementaryUnit: 3 }))).to.equal('EUDR_V3_SUPPLEMENTARY_UNIT_QUALIFIER_REQUIRED');
+    });
+  });
 });

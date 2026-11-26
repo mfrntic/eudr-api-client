@@ -16,6 +16,7 @@ const { v4: uuidv4 } = require('uuid');
 const { parseString } = require('xml2js');
 const { validateAndGenerateEndpoint } = require('../utils/endpoint-utils');
 const { compactSoapEnvelope } = require('../utils/soap-envelope');
+const { logger } = require('../utils/logger');
 
 /**
  * EUDR Echo Service Client class
@@ -63,6 +64,15 @@ class EudrEchoClient {
 
     // Validate required configuration
     this.validateConfig();
+
+    // API Reference v1.4: the Echo Service exists in the acceptance environment only.
+    if (/^https?:\/\/eudr\.webcloud\.ec\.europa\.eu\//i.test(this.config.endpoint)) {
+      logger.warn(
+        { endpoint: this.config.endpoint },
+        'The EUDR Echo Service is available in the acceptance environment only. In production, do not ping the API ' +
+        'to check connectivity; make the real call and, if it fails, check https://status.eudr.webcloud.ec.europa.eu/status.html.'
+      );
+    }
   }
 
   /**

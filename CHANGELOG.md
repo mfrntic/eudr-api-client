@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.2.2 - 2026-11-26
+
+Conformance with *Operator API Reference v1.4* and *Downstream Operator and Trader API Reference
+v1.4* (documentation release 2026-11-30). The live V3 and V4 WSDL/XSD files on Acceptance were
+re-fetched and are identical to the 8.2.2 snapshot, so there is no wire change. Audit:
+[docs/analysis/api-docs-v1.4-conformance.md](docs/analysis/api-docs-v1.4-conformance.md).
+
+### Added
+
+- **Client-side `goodsMeasure` quantity checks** for DDS and SD (V3 and V4), as stated in v1.4 for
+  `GoodsMeasureType`:
+  - `IMPORT` / `EXPORT` without `netWeight` → `EUDR_V3_NET_WEIGHT_REQUIRED`
+  - `DOMESTIC` with neither `netWeight` nor `supplementaryUnit` → `EUDR_V3_GOODS_MEASURE_QUANTITY_REQUIRED`
+  - `supplementaryUnit` without `supplementaryUnitQualifier` → `EUDR_V3_SUPPLEMENTARY_UNIT_QUALIFIER_REQUIRED`
+
+  The server already rejected such payloads; the error is now raised before the request is sent.
+  Payloads that break these rules, which previously failed at the server, now fail locally.
+- `EudrEchoClient` logs a warning when pointed at production: per v1.4 the Echo Service exists in
+  acceptance only.
+
+### Documentation
+
+- README: "Documentation v1.4 changes" section (authentication-key validity and renewal, Echo in
+  acceptance only, status page, commodities limit 200, `get*ByIdentifiers` wording), updated
+  units-of-measure FAQ, HS code length corrected to 2–10 digits in the type reference.
+- v1.4 PDFs added to `docs/eudr_docs_v4/`.
+
 ## 2.2.1 - 2026-11-23
 
 ### Fixed

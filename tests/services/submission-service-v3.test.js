@@ -816,4 +816,40 @@ describe('EudrSubmissionClientV3', function() {
       }
     });
   });
+
+  describe('goodsMeasure quantity rules (API Reference v1.4)', function() {
+    const build = (activityType, goodsMeasure) => new EudrSubmissionClientV3(baseConfig).transport.createSubmitSoapEnvelope({
+      operatorRole: 'OPERATOR',
+      statement: {
+        internalReferenceNumber: 'INT-REF-1',
+        activityType,
+        commodities: [{ descriptors: { descriptionOfGoods: 'Test goods', goodsMeasure }, hsHeading: '1801' }],
+        geoLocationConfidential: false
+      }
+    });
+    const codeOf = fn => { try { fn(); } catch (error) { return error.eudrErrorCode; } return null; };
+
+    it('should require netWeight for IMPORT and EXPORT', function() {
+      expect(codeOf(() => build('IMPORT', { supplementaryUnit: 5, supplementaryUnitQualifier: 'MTQ' }))).to.equal('EUDR_V3_NET_WEIGHT_REQUIRED');
+      expect(codeOf(() => build('EXPORT', {}))).to.equal('EUDR_V3_NET_WEIGHT_REQUIRED');
+    });
+
+    it('should require at least one quantity for DOMESTIC', function() {
+      expect(codeOf(() => build('DOMESTIC', { percentageEstimationOrDeviation: 5 }))).to.equal('EUDR_V3_GOODS_MEASURE_QUANTITY_REQUIRED');
+    });
+
+    it('should accept DOMESTIC with only a supplementary unit', function() {
+      const xml = build('DOMESTIC', { supplementaryUnit: 5, supplementaryUnitQualifier: 'MTQ' });
+      expect(xml).to.include('<eudrCommon:supplementaryUnit>5</eudrCommon:supplementaryUnit>');
+      expect(xml).to.not.include('<eudrCommon:netWeight>');
+    });
+
+    it('should accept a netWeight of 0 as provided', function() {
+      expect(codeOf(() => build('IMPORT', { netWeight: 0 }))).to.equal(null);
+    });
+
+    it('should require supplementaryUnitQualifier when supplementaryUnit is provided', function() {
+      expect(codeOf(() => build('IMPORT', { netWeight: 10, supplementaryUnit: 5 }))).to.equal('EUDR_V3_SUPPLEMENTARY_UNIT_QUALIFIER_REQUIRED');
+    });
+  });
 });

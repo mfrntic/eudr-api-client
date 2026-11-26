@@ -32,6 +32,7 @@ const {
   MAX_POSTAL_ADDRESSES,
   MAX_CADASTRAL_IDENTIFIERS,
   encodeGeoJsonBase64,
+  validateGoodsMeasure,
   generateSummaryAddressXml
 } = require('../utils/eudr-v3-schema');
 
@@ -358,7 +359,7 @@ ${bodyXml}
 
     for (const commodity of commodities) {
       xml += '<sd:commodities>';
-      xml += this.generateSdCommodityXml(commodity);
+      xml += this.generateSdCommodityXml(commodity, statement.activityType);
       xml += '</sd:commodities>';
     }
 
@@ -389,7 +390,7 @@ ${bodyXml}
     return xml;
   }
 
-  generateSdCommodityXml(commodity) {
+  generateSdCommodityXml(commodity, activityType) {
     let xml = '';
 
     if (commodity.position !== undefined) {
@@ -422,6 +423,7 @@ ${bodyXml}
     xml += `<eudrCommon:descriptionOfGoods>${this.escapeXml(commodity.descriptors.descriptionOfGoods)}</eudrCommon:descriptionOfGoods>`;
 
     const measure = commodity.descriptors.goodsMeasure;
+    validateGoodsMeasure(measure, activityType);
     xml += '<eudrCommon:goodsMeasure>';
     if (measure.percentageEstimationOrDeviation !== undefined) {
       xml += `<eudrCommon:percentageEstimationOrDeviation>${this.escapeXml(measure.percentageEstimationOrDeviation)}</eudrCommon:percentageEstimationOrDeviation>`;
