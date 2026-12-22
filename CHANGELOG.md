@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.3 - 2026-12-22
+
+Documentation and package metadata only. The code is identical to 2.2.2.
+
+- README: "Library or hosted REST API?", a comparison of this library and the hosted
+  [EUDR REST API](https://www.eudr-api.eu).
+- `package.json`: the commercial license link opens the contact page; keywords `traces`, `traces-nt`
+  and `simplified-declaration`.
+
 ## 2.2.2 - 2026-11-26
 
 Conformance with Information System release **8.2.3**, *Operator API Reference v1.4* and
