@@ -8,6 +8,25 @@
 > **Enterprise-grade Node.js library for EU Deforestation Regulation (EUDR) compliance**
 > Complete integration with the EUDR TRACES system — V4 and V3 APIs: Due Diligence Statements (DDS), Simplified Declarations (SD), and Declaration Verification.
 
+## Library or hosted REST API?
+
+This library calls the EU's SOAP web services directly from your Node.js application. The same team runs [EUDR REST API](https://www.eudr-api.eu), a hosted service built on this library, for any language that can send JSON over HTTPS.
+
+| | This library | [EUDR REST API](https://www.eudr-api.eu) |
+|---|---|---|
+| **You call** | The EU's SOAP services, through Node.js classes | REST endpoints with JSON and one API key |
+| **When the EU releases a new version** | You update the package and test your integration | The service is updated; your endpoints stay the same where the EU's changes allow it |
+| **Record of submitted declarations** | You store it | Declaration Archive included |
+| **Work without code** | No | EUDR Express, a web application |
+| **Your data** | Goes from your server directly to the EU | Goes through the service to the EU |
+| **Price** | Free under AGPL v3, or a commercial license | Free on the EU's Acceptance (test) system; Production needs a [plan](https://www.eudr-api.eu/plans) |
+
+Both need your own TRACES Web Services Authentication Key.
+
+**Choose the library** if you work in Node.js, want a direct connection to the EU and will maintain it yourself. **Choose the REST API** if you use another language, do not want to follow the EU's releases, or have colleagues who file declarations in a browser.
+
+REST API: [documentation](https://www.eudr-api.eu/docs) · [OpenAPI file](https://www.eudr-api.eu/api-docs/openapi.json) · [guide for AI agents (llms.txt)](https://www.eudr-api.eu/llms.txt)
+
 ## 🆕 V4 API available (Information System release 8.2.2)
 
 The Commission released a **V4 API** (API documentation v1.3) alongside V3. V3 stays available during a transition period and will be deprecated later — **new integrations should target V4**. V4 keeps the V3 operations and payloads, so moving over is mostly a class rename:
